@@ -62,6 +62,17 @@
             background-color: var(--input-bg-color); box-sizing: border-box; font-family: monospace; font-size: 0.9em;
             color: var(--primary-text-color); resize: vertical; margin-top: 15px;
         }
+        #symbolBar {
+            display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
+            background: #d1d5db; padding: 6px; gap: 6px; box-sizing: border-box;
+            justify-content: center; border-top: 1px solid var(--border-color);
+        }
+        #symbolBar button {
+            flex: 1; max-width: 70px; height: 42px; font-size: 22px; font-weight: 600;
+            border: none; border-radius: 6px; background: #ffffff; color: var(--primary-text-color);
+            box-shadow: 0 1px 1px rgba(0,0,0,0.25); touch-action: manipulation;
+        }
+        #symbolBar button:active { background: #e4e6eb; }
     </style>
 </head>
 <body>
@@ -111,6 +122,7 @@
             </div>
             <div class="form-group"><label for="opsQr">MMKSU <span class="sum-preview" id="opsQr-sum"></span></label><textarea id="opsQr" placeholder="3500+1900" inputmode="decimal" rows="1"></textarea></div>
             <div class="form-group"><label for="opsGolden">Golden <span class="sum-preview" id="opsGolden-sum"></span></label><textarea id="opsGolden" placeholder="3500+1900" inputmode="decimal" rows="1"></textarea></div>
+            <div class="form-group"><label for="opsPirozhki2">Пирожки 2 <span class="sum-preview" id="opsPirozhki2-sum"></span></label><textarea id="opsPirozhki2" placeholder="100+50" inputmode="decimal" rows="1"></textarea></div>
             <div class="rates-container" style="margin-bottom: 15px;">
                 <div class="form-group"><label for="opsGoldenBalances">Golden балансы <span class="sum-preview" id="opsGoldenBalances-sum"></span></label><textarea id="opsGoldenBalances" placeholder="1000+500" inputmode="decimal" rows="1"></textarea></div>
                 <div class="form-group"><label for="opsGoldenBalance">Баланс</label><textarea id="opsGoldenBalance" placeholder="10000" inputmode="decimal" rows="1"></textarea></div>
@@ -133,29 +145,34 @@
                 <span class="sum-preview" id="opsQrBuyoutsClient-sum"></span><br>
                 <textarea id="opsQrBuyoutsClient" placeholder="510+255" inputmode="decimal" rows="1"></textarea>
             </div>
-            <div class="form-group"><label for="opsCard">Карты <span class="sum-preview" id="opsCard-sum"></span></label><textarea id="opsCard" placeholder="10000+2500" inputmode="decimal" rows="1"></textarea></div>
-            <div class="form-group"><label for="opsCardGolden">Golden Карты <span class="sum-preview" id="opsCardGolden-sum"></span></label><textarea id="opsCardGolden" placeholder="3500+1900" inputmode="decimal" rows="1"></textarea></div>
-            <div class="form-group"><label for="opsCardGoldenBalances">Golden балансы Карты <span class="sum-preview" id="opsCardGoldenBalances-sum"></span></label><textarea id="opsCardGoldenBalances" placeholder="1000+500" inputmode="decimal" rows="1"></textarea></div>
-            <div class="form-group"><label for="opsUs">Us <span class="sum-preview" id="opsUs-sum"></span></label><textarea id="opsUs" placeholder="100+50" inputmode="decimal" rows="1"></textarea></div>
             <div class="form-group"><label for="opsWarehouse">Расход по складу <span class="sum-preview" id="opsWarehouse-sum"></span></label><textarea id="opsWarehouse" placeholder="123" inputmode="decimal" rows="1"></textarea></div>
             
             <div id="extraExpensesContainer"></div>
-            <button id="addExpenseBtn" class="btn" style="background-color: #6c757d; color: white; margin-top: 10px;">+ Добавить расход</button>
+            <button id="addExpenseBtn" class="btn" style="background-color: #6c757d; color: white; margin-top: 10px;">+ Добавить поле (Карты, Us, другое)</button>
 
         </div>
         <div class="card">
             <h2>Результат</h2>
             <button id="calculateBtn" class="btn">Рассчитать</button>
+            <button id="clearBtn" class="btn" style="background-color: #dc3545; color: white;">Очистить поля</button>
             <textarea id="resultOutput" readonly placeholder="Здесь появится результат..."></textarea>
             <button id="copyBtn" class="btn">Копировать</button>
         </div>
+    </div>
+    <div id="symbolBar">
+        <button type="button" data-ins="+">+</button>
+        <button type="button" data-ins="-">−</button>
+        <button type="button" data-ins="(">(</button>
+        <button type="button" data-ins=")">)</button>
+        <button type="button" data-ins="%">%</button>
+        <button type="button" data-ins=",">,</button>
     </div>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const inputIds = [
                 'initialDeposit', 'rateQr', 'rateCard', 'rateUs',
                 'opsUsdt', 'rateUsdt', 'opsYuan', 'opsGolden', 'opsGoldenBalances', 'opsGoldenBalance',
-                'opsTopUp', 'opsQr', 'opsQrBuyouts', 'opsQrForGrouping', 'opsQrBuyoutsClient', 'opsCard', 'opsCardGolden', 'opsCardGoldenBalances', 'opsUs', 'opsWarehouse'
+                'opsTopUp', 'opsQr', 'opsQrBuyouts', 'opsQrForGrouping', 'opsQrBuyoutsClient', 'opsPirozhki2', 'opsWarehouse'
             ];
             
             const formatNumber = (num) => num.toLocaleString('ru-RU', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -319,6 +336,7 @@
                         const customRateEl = group.querySelector('.extra-expense-custom-rate');
                         extraExpenses.push({
                             name: nameEl.value,
+                            owner: (group.querySelector('.extra-expense-owner') || {}).value || 'other',
                             value: valueEl.value,
                             rate: rateEl.value,
                             customRate: customRateEl ? customRateEl.value : ''
@@ -357,6 +375,14 @@
                     }
                 });
                 
+                // Миграция: старые поля «Карты» и «Us» превращаются в добавляемые поля
+                [['opsCard', 'rateCard', 'other'], ['opsUs', 'rateUs', 'other'], ['opsCardGolden', 'rateCard', 'golden|rateCard'], ['opsCardGoldenBalances', 'rateCard', 'goldenBalance|rateCard']].forEach(([k, r, o]) => {
+                    if (state[k] && String(state[k]).trim()) {
+                        addExpenseField({ name: '', owner: o, value: state[k], rate: r, customRate: '' });
+                    }
+                });
+                setTimeout(saveState, 0);
+
                 if (state.usdtTarget) document.getElementById('usdtTarget').value = state.usdtTarget;
                 if (state.yuanTarget) document.getElementById('yuanTarget').value = state.yuanTarget;
 
@@ -477,10 +503,41 @@
                 const nameInput = document.createElement('input');
                 nameInput.type = 'text';
                 nameInput.className = 'extra-expense-name';
-                nameInput.placeholder = 'Название расхода';
-                nameInput.value = data.name;
-                nameInput.style.cssText = 'width: 60%; border: none; background: none; padding: 0; font-size: 1em; font-weight: 600; color: var(--secondary-text-color); margin-bottom: 5px;';
-                
+                nameInput.placeholder = 'Своё название';
+                nameInput.value = data.name || '';
+                nameInput.style.cssText = 'width: 100%; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: 4px; background: var(--input-bg-color); padding: 8px; font-size: 1em; margin-bottom: 5px;';
+
+                const ownerSelect = document.createElement('select');
+                ownerSelect.className = 'extra-expense-owner';
+                ownerSelect.style.cssText = 'padding: 5px; border-radius: 4px; border: 1px solid var(--border-color); margin-bottom: 8px; font-weight: 600; margin-right: 6px;';
+                const owners = {
+                    'mmksu|rateCard': 'MMKSU Карты', 'mmksu|rateUs': 'MMKSU Us',
+                    'golden|rateCard': 'Golden Карты', 'golden|rateUs': 'Golden Us',
+                    'goldenBalance|rateCard': 'Golden балансы Карты', 'goldenBalance|rateUs': 'Golden балансы Us',
+                    'pirozhki|rateCard': 'Пирожки 2 Карты', 'pirozhki|rateUs': 'Пирожки 2 Us',
+                    'other': 'Другое…'
+                };
+                let ownerValue = data.owner || 'other';
+                if (!owners[ownerValue]) ownerValue = owners[`${ownerValue}|${data.rate}`] ? `${ownerValue}|${data.rate}` : 'other';
+                for (const [value, text] of Object.entries(owners)) {
+                    const option = document.createElement('option');
+                    option.value = value;
+                    option.textContent = text;
+                    if (ownerValue === value) option.selected = true;
+                    ownerSelect.appendChild(option);
+                }
+                let rateSelectRef = null;
+                const handleOwnerChange = () => {
+                    const isOther = ownerSelect.value === 'other';
+                    nameInput.style.display = isOther ? 'block' : 'none';
+                    if (rateSelectRef) {
+                        rateSelectRef.style.display = isOther ? '' : 'none';
+                        if (!isOther) rateSelectRef.value = ownerSelect.value.split('|')[1];
+                        rateSelectRef.dispatchEvent(new Event('change'));
+                    }
+                };
+                ownerSelect.addEventListener('change', () => { handleOwnerChange(); saveState(); });
+
                 const valueTextarea = document.createElement('textarea');
                 valueTextarea.className = 'extra-expense-value';
                 valueTextarea.placeholder = '100+(200+5%)+300';
@@ -515,6 +572,7 @@
                     }
                 };
                 
+                rateSelectRef = rateSelect;
                 rateSelect.addEventListener('change', () => {
                     handleRateChange();
                     saveState();
@@ -525,7 +583,12 @@
                 removeBtn.style.cssText = 'background: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; margin-top: 10px; font-size: 0.9em;';
                 removeBtn.onclick = () => { group.remove(); saveState(); };
 
+                group.appendChild(ownerSelect);
                 group.appendChild(nameInput);
+                const sumPreview = document.createElement('span');
+                sumPreview.className = 'sum-preview';
+                sumPreview.id = `${fieldId}-sum`;
+                group.appendChild(sumPreview);
                 group.appendChild(valueTextarea);
                 group.appendChild(rateSelect);
                 group.appendChild(customRateInput);
@@ -540,11 +603,15 @@
                     });
                 });
                 
+                valueTextarea.addEventListener('input', () => updateSumPreview(fieldId, valueTextarea.value));
+                addCopyButtons();
+                updateSumPreview(fieldId, valueTextarea.value);
                 valueTextarea.addEventListener('blur', () => formatInputElement(valueTextarea));
                 customRateInput.addEventListener('blur', () => formatInputElement(customRateInput));
                 
                 // Initial setup
                 handleRateChange();
+                handleOwnerChange();
                 autoResizeTextarea(valueTextarea);
                 formatInputElement(valueTextarea);
             }
@@ -591,15 +658,16 @@
                     'Golden': { ...processField('opsGolden'), rate: rates.rateQr, rateKey: 'rateQr' },
                     'Golden балансы': { ...processField('opsGoldenBalances'), rate: rates.rateQr, rateKey: 'rateQr' },
                     'Выкупы Qr клиент': { ...processField('opsQrBuyoutsClient'), rate: rates.rateQr, rateKey: 'rateQr' },
-                    'Карты': { ...processField('opsCard'), rate: rates.rateCard, rateKey: 'rateCard' },
-                    'Golden Карты': { ...processField('opsCardGolden'), rate: rates.rateCard, rateKey: 'rateCard' },
-                    'Golden балансы Карты': { ...processField('opsCardGoldenBalances'), rate: rates.rateCard, rateKey: 'rateCard' },
-                    'Us': { ...processField('opsUs'), rate: rates.rateUs, rateKey: 'rateUs' },
+                                        'Пирожки 2': { ...processField('opsPirozhki2'), rate: rates.rateQr, rateKey: 'rateQr' },
                     'Расход по складу': { ...processField('opsWarehouse'), rate: rates.rateQr, rateKey: 'rateQr' }
                 };
 
                 document.querySelectorAll('.extra-expense-group').forEach(group => {
-                    const name = group.querySelector('.extra-expense-name').value.trim() || 'Доп. расход';
+                    const ownerKey = group.querySelector('.extra-expense-owner').value.split('|')[0];
+                    const ownerLabels = { mmksu: 'MMKSU', golden: 'Golden', goldenBalance: 'Golden балансы', pirozhki: 'Пирожки 2' };
+                    const rawName = ownerKey === 'other'
+                        ? group.querySelector('.extra-expense-name').value.trim()
+                        : ownerLabels[ownerKey];
                     const value = group.querySelector('.extra-expense-value').value;
                     const rateKey = group.querySelector('.extra-expense-rate').value;
                     const parsedData = advancedParse(value);
@@ -611,7 +679,14 @@
                                rateForThisExpense = advancedParse(customRateEl.value).sum;
                            }
                        }
-                        data[name] = { ...parsedData, rate: rateForThisExpense, rateKey: rateKey };
+                        const rateSuffixes = { rateCard: 'Карты', rateUs: 'Us', rub: 'Рубли' };
+                        const label = rawName
+                            ? (rateSuffixes[rateKey] ? `${rawName} (${rateSuffixes[rateKey]})` : rawName)
+                            : (rateSuffixes[rateKey] || 'Доп. расход');
+                        let uniqueLabel = label;
+                        let counter = 2;
+                        while (data[uniqueLabel]) uniqueLabel = `${label} ${counter++}`;
+                        data[uniqueLabel] = { ...parsedData, rate: rateForThisExpense, rateKey: rateKey, owner: ownerKey };
                     }                });
 
                 let breakdown = [];
@@ -698,7 +773,7 @@
                 // Отдельная строка "Golden баланс": Баланс - сумма Golden балансы - сумма Golden балансы Карты (без курса и USDT)
                 let goldenBalanceBlock = '';
                 const gbSumRaw = processField('opsGoldenBalances').sum;
-                const gbCardRaw = processField('opsCardGoldenBalances').sum;
+                const gbCardRaw = Object.values(data).filter(d => d.owner === 'goldenBalance' && d.rateKey === 'rateCard').reduce((a, d) => a + d.sum, 0);
                 const gbBalance = processField('opsGoldenBalance').sum;
                 if (gbSumRaw !== 0 || gbCardRaw !== 0 || gbBalance !== 0) {
                     let gbExpr = formatNumber(gbBalance);
@@ -718,6 +793,40 @@
                 
                 document.getElementById('resultOutput').value = finalResultString;
                 autoResizeTextarea(document.getElementById('resultOutput'));
+            });
+
+            let clearConfirmTimer = null;
+            document.getElementById('clearBtn').addEventListener('click', (event) => {
+                const btn = event.currentTarget;
+                if (!btn.dataset.armed) {
+                    btn.dataset.armed = '1';
+                    btn.textContent = 'Нажмите ещё раз для очистки';
+                    clearConfirmTimer = setTimeout(() => {
+                        delete btn.dataset.armed;
+                        btn.textContent = 'Очистить поля';
+                    }, 3000);
+                    return;
+                }
+                clearTimeout(clearConfirmTimer);
+                delete btn.dataset.armed;
+                btn.textContent = 'Очистить поля';
+                const keep = ['initialDeposit', 'rateQr', 'rateCard', 'rateUs'];
+                inputIds.forEach(id => {
+                    if (keep.includes(id)) return;
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.value = '';
+                    updateSumPreview(id, '');
+                    autoResizeTextarea(el);
+                });
+                document.getElementById('extraExpensesContainer').innerHTML = '';
+                document.getElementById('qrBuyoutsBreakdown').value = '';
+                autoResizeTextarea(document.getElementById('qrBuyoutsBreakdown'));
+                const result = document.getElementById('resultOutput');
+                result.value = '';
+                autoResizeTextarea(result);
+                updateQrBreakdown();
+                saveState();
             });
 
             document.getElementById('copyBtn').addEventListener('click', () => {
@@ -761,6 +870,55 @@
                     span.parentNode.insertBefore(button, span.nextSibling);
                 });
             }
+
+            // Панель символов над клавиатурой (на цифровой клавиатуре телефона нет + - ( ) %)
+            (function setupSymbolBar() {
+                const bar = document.getElementById('symbolBar');
+                let current = null;
+                let hideTimer = null;
+                const isEditable = (el) => el && el.tagName === 'TEXTAREA' && !el.readOnly && el.id !== 'resultOutput';
+
+                const position = () => {
+                    const vv = window.visualViewport;
+                    bar.style.bottom = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px' : '0';
+                };
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', position);
+                    window.visualViewport.addEventListener('scroll', position);
+                }
+
+                document.addEventListener('focusin', (e) => {
+                    if (!isEditable(e.target)) return;
+                    clearTimeout(hideTimer);
+                    current = e.target;
+                    bar.style.display = 'flex';
+                    position();
+                    document.body.style.paddingBottom = '70px';
+                });
+                document.addEventListener('focusout', () => {
+                    hideTimer = setTimeout(() => {
+                        if (isEditable(document.activeElement)) return;
+                        bar.style.display = 'none';
+                        document.body.style.paddingBottom = '';
+                    }, 250);
+                });
+
+                // не даём кнопкам забирать фокус у поля
+                bar.addEventListener('mousedown', (e) => e.preventDefault());
+                bar.addEventListener('click', (e) => {
+                    const btn = e.target.closest('button[data-ins]');
+                    if (!btn || !current) return;
+                    const ta = current;
+                    const text = btn.dataset.ins;
+                    const start = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+                    const end = ta.selectionEnd != null ? ta.selectionEnd : start;
+                    ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+                    ta.focus();
+                    const pos = start + text.length;
+                    try { ta.setSelectionRange(pos, pos); } catch (err) {}
+                    ta.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+            })();
 
             addCopyButtons();
             loadState();
